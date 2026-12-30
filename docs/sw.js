@@ -1,4 +1,4 @@
-const CACHE = 'takt-3';
+const CACHE = 'takt-4';
 const SHELL = ['./', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase-2.121.0.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',
   'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2',
@@ -27,7 +27,8 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(key, { ignoreSearch: true });
     if (cached && /\/(vendor|fonts|icons)\//.test(url.pathname)) return cached;
-    const fresh = fetch(e.request).then((res) => {
+    // no-cache: GitHub Pages erlaubt sonst 10 Minuten alte Dateien.
+    const fresh = fetch(e.request.url, { cache: 'no-cache' }).then((res) => {
       if (res.ok) cache.put(key, res.clone());
       return res;
     });

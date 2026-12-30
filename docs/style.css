@@ -42,3 +42,4 @@ input { height: 48px; width: 100%; border: 0; border-radius: 12px; background: v
 #dock #stop { width: 76px; background: #FFF; color: #7A2908; font-weight: 700; }
 #dock.done #stop { color: var(--green); }
 #dock.done [data-shift="-15"] { visibility: hidden; }
+.version { text-align: center; font-size: 14px; color: var(--muted); }
