@@ -1,5 +1,5 @@
-const CACHE = 'takt-4';
-const SHELL = ['./', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase-2.121.0.js',
+const CACHE = 'takt-5';
+const SHELL = ['./', 'style.css', 'app.js', 'config.js', 'store.js', 'logic.js', 'timer.js', 'push.js', 'ui.js', 'workout.js', 'views.js', 'manifest.webmanifest', 'vendor/supabase-2.121.0.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',
   'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];
@@ -18,27 +18,13 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-// Netz zuerst, aber nach 2,5 Sekunden gewinnt der Speicher. So startet die App auch bei schlechtem Empfang.
+// Die App kommt immer vollständig aus einem Speicherstand, damit nie alte und neue Dateien gemischt laufen.
+// Neue Versionen holt der Browser über sw.js, deshalb bei jeder Änderung CACHE hochzählen.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const key = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const cached = await cache.match(key, { ignoreSearch: true });
-    if (cached && /\/(vendor|fonts|icons)\//.test(url.pathname)) return cached;
-    // no-cache: GitHub Pages erlaubt sonst 10 Minuten alte Dateien.
-    const fresh = fetch(e.request.url, { cache: 'no-cache' }).then((res) => {
-      if (res.ok) cache.put(key, res.clone());
-      return res;
-    });
-    if (!cached) return fresh;
-    fresh.catch(() => {});
-    return Promise.race([
-      fresh.catch(() => cached),
-      new Promise((r) => setTimeout(() => r(cached), 2500)),
-    ]);
-  })());
+  e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true })).then((hit) => hit ?? fetch(e.request)));
 });
 
 self.addEventListener('push', (e) => {
