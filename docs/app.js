@@ -141,11 +141,12 @@ function sync() {
       }
     } catch (e) {
       console.warn('Abgleich fehlgeschlagen', e);
-    } finally {
-      syncing = null;
-      render();
     }
-  })();
+  })().finally(() => {
+    // Erst hier zurücksetzen: Ohne Arbeit endet die Funktion oben sofort, noch vor der Zuweisung an "syncing".
+    syncing = null;
+    render();
+  });
   return syncing;
 }
 
