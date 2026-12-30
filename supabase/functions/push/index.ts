@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   const keys = await vapid();
   if (body.action === "public_key") return Response.json({ publicKey: keys.publicKey });
 
-  await new Promise((r) => setTimeout(r, Math.min(body.wait_ms ?? 0, 10000)));
+  await new Promise((r) => setTimeout(r, Math.min(Math.max(0, Date.parse(body.ends_at) - Date.now()), 10000)));
   // Erst jetzt beanspruchen: Wurde die Pause inzwischen verlängert oder beendet, passiert nichts.
   const { data: userId, error } = await db.rpc("server_claim_timer", { p_id: body.id, p_ends_at: body.ends_at });
   if (error) throw error;
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
     try {
       const d = webpush.generateRequestDetails(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
-        { TTL: 120, urgency: "high", topic: "pause", vapidDetails: { subject: APP_URL, ...keys } },
+        { TTL: 120, urgency: "high", vapidDetails: { subject: APP_URL, ...keys } },
       );
       const res = await fetch(d.endpoint, { method: "POST", headers: d.headers as HeadersInit, body: d.body });
       status = res.status;
