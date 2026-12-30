@@ -193,7 +193,11 @@ async function saveSubscription(sub) {
 }
 
 async function subscribe() {
-  const reg = await navigator.serviceWorker.ready;
+  // Ohne Zeitlimit würde der Knopf ewig warten, wenn der Service Worker nicht laden konnte.
+  const reg = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Der Hintergrunddienst startet nicht. Schließe Takt und öffne es noch einmal.')), 10000)),
+  ]);
   return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY });
 }
 

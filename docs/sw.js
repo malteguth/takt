@@ -1,4 +1,4 @@
-const CACHE = 'takt-1';
+const CACHE = 'takt-2';
 const SHELL = ['./', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase-2.121.0.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',
   'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2',
