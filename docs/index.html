@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://pazujguqorxxybjieucy.supabase.co; object-src 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Takt</title>
+<meta name="theme-color" content="#E9ECEA">
+<meta name="apple-mobile-web-app-title" content="Takt">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/supabase-2.121.0.js" defer></script>
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<noscript>Takt braucht JavaScript.</noscript>
+
+<main id="setup" class="page" hidden>
+  <h1>Takt einrichten</h1>
+  <form id="setup-form" class="card">
+    <p>Leg dein Passwort fest. Damit meldest du dich gleich in der App an.</p>
+    <label>Passwort, mindestens 10 Zeichen
+      <input id="setup-pw" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></label>
+    <button class="primary">Passwort speichern</button>
+    <p class="error" role="alert"></p>
+  </form>
+</main>
+
+<main id="install" class="page" hidden>
+  <h1>Auf den Homescreen</h1>
+  <section class="card">
+    <p id="install-done" hidden>Dein Konto ist angelegt: <strong id="install-email"></strong></p>
+    <ol>
+      <li>Öffne diese Seite in Safari und tippe auf „Teilen“.</li>
+      <li>Wähle „Zum Home-Bildschirm“ und dann „Hinzufügen“.</li>
+      <li>Öffne Takt über das neue Symbol und melde dich an.</li>
+    </ol>
+    <p>Mitteilungen funktionieren auf dem iPhone nur so.</p>
+  </section>
+  <button id="install-skip" class="quiet">Trotzdem hier weiter</button>
+</main>
+
+<main id="login" class="page" hidden>
+  <h1>Takt</h1>
+  <form id="login-form" class="card">
+    <label>E-Mail <input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Passwort <input id="login-pw" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Anmelden</button>
+    <p class="error" role="alert"></p>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <main class="page">
+    <h1>Pausentimer</h1>
+    <section id="push-card" class="card" hidden>
+      <h2>Mitteilungen</h2>
+      <p id="push-text"></p>
+      <button id="push-on" class="primary">Mitteilungen einschalten</button>
+      <p class="error" role="alert"></p>
+    </section>
+    <section class="card">
+      <h2>Pause starten</h2>
+      <div class="grid">
+        <button data-seconds="30">30 s</button>
+        <button data-seconds="75">75 s</button>
+        <button data-seconds="120">2 min</button>
+        <button data-seconds="180">3 min</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Letzte Pausen</h2>
+      <ul id="log"><li>Noch keine Pause.</li></ul>
+    </section>
+    <button id="logout" class="quiet">Abmelden</button>
+  </main>
+  <section id="dock" aria-label="Pausentimer" hidden>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="row">
+      <div class="clock"><p id="state"></p><p id="time" role="timer"></p></div>
+      <button data-shift="-15" aria-label="15 Sekunden weniger">−15</button>
+      <button data-shift="15" aria-label="15 Sekunden mehr">+15</button>
+      <button id="stop">Weiter</button>
+    </div>
+    <p id="sync"></p>
+  </section>
+</div>
+</body>
+</html>
