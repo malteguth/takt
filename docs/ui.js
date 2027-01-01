@@ -22,7 +22,10 @@ export function s(tag, props = {}, ...children) {
 const PATHS = {
   Training: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', Übungen: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   Eintragen: 'M12 5v14M5 12h14', Verlauf: 'M3 17l6-6 4 4 8-9', haken: 'M5 12.5l4.5 4.5L19 7.5', runter: 'M7 10l5 5 5-5',
-  zurück: 'M15 5l-7 7 7 7', weiter: 'M9 5l7 7-7 7', hoch: 'M7 14l5-5 5 5', weg: 'M6 6l12 12M18 6L6 18',
+  frei: 'M2 12h20M5 8v8M8.5 5.5v13M15.5 5.5v13M19 8v8', geraet: 'M5 3h14M12 3v6M7 9h10v4H7zM7 13h10v4H7zM7 17h10v4H7z', koerper: 'M3 4h18M7 4v5l5 3 5-3V4M12 7.5h.01M12 12v5l-2.5 4M12 17l2.5 4',
+  waage: 'M4 5h16v15H4zM8.5 10a5 5 0 017 0M12 11l1.5-2', lauf: 'M13.5 4.5h.01M7 21l3-5M10 16l3 2v4M9 9l4-1 1 5-4 3M14 10l3 2h2', notiz: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
+  pokal: 'M8 4h8v6a4 4 0 01-8 0zM8 6H4.5c0 3 1.5 4.5 3.5 4.5M16 6h3.5c0 3-1.5 4.5-3.5 4.5M12 14v4M8.5 20h7', ton: 'M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11',
+  glocke: 'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 21h4', zurück: 'M15 5l-7 7 7 7', weiter: 'M9 5l7 7-7 7', hoch: 'M7 14l5-5 5 5', weg: 'M6 6l12 12M18 6L6 18',
 };
 export const icon = (name, size = 24) => s('svg', { 'aria-hidden': 'true', width: size, height: size, viewBox: '0 0 24 24', class: 'icon' }, s('path', { d: PATHS[name] }));
 
@@ -44,6 +47,22 @@ export const backHead = (title, sub, back) => h('header', { class: 'head back' }
 /** Listenzeile, bei der die ganze Zeile antippbar ist */
 export const rowButton = (title, sub, onclick, right) => h('button', { type: 'button', class: 'row-button', onclick },
   h('span', { class: 'grow' }, h('strong', {}, title), sub && h('span', {}, sub)), right ?? icon('weiter', 20));
+/** Zeile mit Symbolkachel davor */
+export const tileRow = (name, ...args) => { const b = rowButton(...args); b.prepend(h('span', { class: 'tile' }, icon(name, 22))); return b; };
+export const cardHead = (name, title) => h('div', { class: 'card-head' }, h('span', { class: 'tile' }, icon(name, 22)), h('h2', {}, title));
+export const empty = (name, title, text) => h('section', { class: 'card empty-state' }, h('span', { class: 'tile big-tile' }, icon(name, 32)), h('h2', {}, title), h('p', {}, text));
+export const stats = (items) => h('div', { class: 'stats' }, items.map(([value, label]) => h('div', { class: 'stat' }, h('strong', {}, value), h('span', {}, label))));
+/** Skala eines Metronoms als Schmuck */
+export function dial() {
+  const svg = s('svg', { viewBox: '0 0 200 200', class: 'dial', 'aria-hidden': 'true' });
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * 2 * Math.PI, r = i % 5 ? 86 : 76;
+    const at = (q) => [100 + Math.sin(a) * q, 100 - Math.cos(a) * q].map((v) => v.toFixed(1));
+    const [x1, y1] = at(r), [x2, y2] = at(98);
+    svg.append(s('line', { x1, y1, x2, y2 }));
+  }
+  return svg;
+}
 export const list = (rows, empty) => h('div', { class: 'list' }, rows.length ? rows : h('p', { class: 'empty' }, empty));
 
 /** Zweimal tippen statt Rückfrage-Fenster */
@@ -71,13 +90,14 @@ export function sheet(title, build) {
 }
 
 let toastTimer;
-export function toast(text) {
+export function toast(text, kind = '') {
   const el = document.getElementById('toast');
-  el.textContent = text; el.hidden = false;
+  el.textContent = text; el.className = kind; el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
 }
 
+let gradients = 0;
 /**
  * Eine Kurve, eine Farbe, eine Achse. points: [{x: Zeit in ms, y, label}], älteste zuerst.
  * Tippen oder Ziehen zeigt den nächstgelegenen Wert. dots: Einzelwerte neben einer geglätteten Kurve.
@@ -97,6 +117,9 @@ export function chart(points, { unit, label, format, first, last, dots, zero }) 
   for (let v = lo; v <= hi + 1e-9; v += step) {
     svg.append(s('line', { x1: L, x2: R, y1: Y(v), y2: Y(v), class: 'grid-line' }), s('text', { x: 0, y: Y(v) + 4 }, format(v)));
   }
+  const grad = `verlauf${(gradients += 1)}`;
+  svg.append(s('defs', {}, s('linearGradient', { id: grad, x1: 0, y1: 0, x2: 0, y2: 1 }, s('stop', { offset: 0, class: 'area-top' }), s('stop', { offset: 1, class: 'area-end' }))));
+  if (points.length > 1) svg.append(s('polygon', { points: [`${X(x0)},${B}`, ...points.map((p) => `${X(p.x)},${Y(p.y)}`), `${X(x1)},${B}`].join(' '), fill: `url(#${grad})` }));
   (dots ?? []).forEach((p) => svg.append(s('circle', { cx: X(p.x), cy: Y(p.y), r: 2.5, class: 'dot' })));
   svg.append(s('polyline', { points: points.map((p) => `${X(p.x)},${Y(p.y)}`).join(' '), class: 'line' }));
   const cross = s('line', { y1: T, y2: B, class: 'cross', visibility: 'hidden' });

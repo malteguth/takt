@@ -9,6 +9,6 @@ Einfache Trainings-App als Homescreen-Web-App. Vorlagen, Satztabelle, Pausentime
 
 - `test/app.test.cjs`: spielt die App im Browser gegen ein nachgebautes Supabase durch.
 
-Aufbau der App: `store.js` (lokaler Speicher und Abgleich), `logic.js` (Rechenregeln), `workout.js` (laufendes Training), `views.js` (übrige Ansichten), `timer.js`, `push.js`, `ui.js`.
+Aufbau der App: `store.js` (lokaler Speicher und Abgleich), `logic.js` (Rechenregeln), `workout.js` (laufendes Training), `views.js` (übrige Ansichten), `timer.js`, `push.js`, `ui.js`, `sound.js` (Töne, live erzeugt; mischt sich unter laufende Musik).
 
 Geheime Schlüssel und persönliche Angaben liegen nur in der Datenbank, nie in diesem Repository.

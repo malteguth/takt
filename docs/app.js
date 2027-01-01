@@ -4,6 +4,7 @@ import * as timer from './timer.js';
 import * as push from './push.js';
 import * as W from './workout.js';
 import * as V from './views.js';
+import * as sound from './sound.js';
 import { clockText } from './logic.js';
 import { h, icon, toast } from './ui.js';
 
@@ -75,9 +76,9 @@ function route() {
 const TABS = ['Training', 'Übungen', 'Eintragen', 'Verlauf'];
 const VIEWS = {
   Training: V.home, Übungen: V.exercises, Eintragen: V.enter, Verlauf: V.history, workout: W.view, templates: V.templates,
-  template: V.template, exercise: V.exercise, session: V.session, settings: () => V.settings(logout),
+  template: V.template, exercise: V.exercise, session: V.session, summary: V.summary, settings: () => V.settings(logout),
 };
-const PARENT = { templates: 'Training', template: 'Training', settings: 'Training', exercise: 'Übungen', session: 'Verlauf' };
+const PARENT = { templates: 'Training', template: 'Training', settings: 'Training', exercise: 'Übungen', session: 'Verlauf', summary: 'Training' };
 let view = 'Training', arg;
 
 /** Ohne Angabe wird die aktuelle Ansicht neu gezeichnet und behält ihre Position. */
@@ -87,6 +88,7 @@ function go(name = view, id = name === view ? arg : undefined) {
   const y = scrollY;
   view = name; arg = id;
   $('view').replaceChildren(VIEWS[name](id));
+  if (!same) $('view').firstElementChild.classList.add('enter');
   $('nav').hidden = name === 'workout';
   for (const b of $('nav').children) {
     if (b.dataset.tab === (PARENT[name] ?? name)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -100,6 +102,7 @@ $('nav').append(...TABS.map((t) => h('button', { type: 'button', 'data-tab': t, 
 /* ---------- Pausentimer ---------- */
 function drawTimer() {
   const t = timer.current();
+  sound.countdown(t?.endsAt);
   $('dock').hidden = !t;
   if (!t) return;
   const left = Math.max(0, t.endsAt - Date.now());
@@ -112,6 +115,7 @@ function drawTimer() {
 timer.onChange(drawTimer);
 $('dock').addEventListener('click', (e) => {
   const b = e.target.closest('button');
+  if (b) sound.play('tap');
   if (b?.dataset.shift) timer.shift(Number(b.dataset.shift));
   else if (b) timer.stop();
 });
@@ -123,7 +127,7 @@ store.on('error', toast);
 store.on('change', () => {
   // Nicht unter den Fingern neu zeichnen
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '');
-  if (inApp() && !typing && !document.querySelector('dialog[open]') && !['workout', 'Eintragen'].includes(view)) go();
+  if (inApp() && !typing && !document.querySelector('dialog[open]') && !['workout', 'Eintragen', 'summary'].includes(view)) go();
 });
 async function refresh() {
   if (!inApp()) return;

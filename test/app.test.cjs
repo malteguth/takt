@@ -58,7 +58,7 @@ past(100, '2026-12-07', [8, 8, 7, 7], 77.5); past(101, '2026-12-14', [8, 8, 8, 8
   p.on('console', (m) => m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET/.test(m.text()) && errors.push(m.text()));
   await p.clock.install({ time: NOW });
   const tick = async (ms) => { for (let i = 0; i < 4; i++) { await p.clock.runFor(Math.ceil(ms / 4)); await new Promise((r) => setTimeout(r, 40)); } };
-  const shot = async (n) => { if (OUT) await p.screenshot({ path: `${OUT}/${n}.png` }); };
+  const shot = async (n) => { if (OUT) await new Promise((r) => setTimeout(r, 900)); if (OUT) await p.screenshot({ path: `${OUT}/${n}.png` }); };
   const text = (s) => p.locator(s).innerText();
   const btn = (name, root = p) => root.getByRole('button', { name, exact: true });
   const rows = (t) => [...db[t].values()].filter((r) => !r.deleted);
@@ -66,7 +66,7 @@ past(100, '2026-12-07', [8, 8, 7, 7], 77.5); past(101, '2026-12-14', [8, 8, 8, 8
   await p.goto('http://localhost:8123/takt/');
   await p.fill('#login-email', 'a@b.c'); await p.fill('#login-pw', 'x'); await p.click('#login-form button');
   await p.waitForSelector('#app:not([hidden])'); await tick(800);
-  assert.match(await text('h1 >> nth=0') + await text('#view h1'), /Heute: Push A/); await shot('01-start');
+  assert.match(await text('h1 >> nth=0') + await text('#view h1'), /Heute/); assert.match(await text('.hero'), /Push A/); await shot('01-start');
   await p.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true));
 
   // Verschieben: Pull A auf Mittwoch und zurück
@@ -115,6 +115,7 @@ past(100, '2026-12-07', [8, 8, 7, 7], 77.5); past(101, '2026-12-14', [8, 8, 8, 8
   // Gym wechseln: erledigte Übungen bleiben, die Maschine hat im neuen Gym keinen Verlauf
   await btn('Beenden').click(); await p.fill('dialog textarea', 'Lief gut.'); await shot('08-beenden'); await btn('Training speichern').click(); await tick(600);
   assert(rows('workouts').find((w) => w.ended_at && w.started_at.startsWith('2026-12-28'))); assert.equal(rows('notes')[0].text, 'Lief gut.');
+  assert.match(await text('#view'), /Stark gemacht/); assert.match(await text('.record'), /Bankdrücken[^]*82,5 kg × 7/); assert.equal(await p.locator('.record').count(), 1); await shot('08b-abschluss'); await btn('Fertig').click(); await tick(300);
   assert.match(await text('#view'), /Erledigt/); assert.equal(await p.locator('#dock').isHidden(), true); await shot('09-fertig');
   await btn('Gym wechseln, aktuell Mein Gym').click(); await p.fill('dialog input', 'Gym West'); await btn('Neues Gym').click(); await tick(500);
   assert.equal(rows('gyms').length, 2);
@@ -145,6 +146,15 @@ past(100, '2026-12-07', [8, 8, 7, 7], 77.5); past(101, '2026-12-14', [8, 8, 8, 8
   await btn('Nach unten').first().click(); await tick(500); assert.equal(db.template_items.get(uid(30)).sort, 2);
   await p.locator('.list .row-button').first().click(); await p.getByLabel('Sätze').fill('5'); await shot('18-vorlage-uebung'); await btn('Speichern').click(); await tick(500); assert.equal(db.template_items.get(uid(31)).sets, 5);
   await btn('Training').click(); await btn('Einstellungen').click(); await tick(200); await shot('19-einstellungen');
+  // Töne: abschaltbar, jeder Klang hörbar und ohne Übersteuern
+  await btn('Aus').click(); assert.equal(await p.evaluate(() => localStorage.getItem('sound')), 'Aus'); await btn('Normal').click();
+  const peaks = await p.evaluate(async () => {
+    const m = await import('./sound.js'); const out = {};
+    for (const n of Object.keys(m.SOUNDS)) out[n] = (await m.render(n)).reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+    return out;
+  });
+  for (const [n, v] of Object.entries(peaks)) assert(v > 0.05 && v < 1, `Klang ${n}: ${v}`);
+  if (OUT) console.log(peaks);
   const version = (await text('.version')).match(/\d+/)[0]; assert(fs.readFileSync(DOCS + '/sw.js', 'utf8').includes(`takt-${version}'`));
   const wide = await p.evaluate(() => document.documentElement.scrollWidth); assert(wide <= 390, `zu breit: ${wide}`);
   await btn('Abmelden').click(); await tick(500); await p.waitForSelector('#login:not([hidden])');

@@ -86,6 +86,38 @@ export function lastSession(exerciseId, deviceId, gymId, exceptWorkout) {
   return groupByWorkout(sets).sort((a, b) => ts(b) - ts(a))[0]?.sets ?? [];
 }
 
+/* ---------- Bestwerte ---------- */
+const better = (a, b) => Number(a.kg) > Number(b.kg) || (Number(a.kg) === Number(b.kg) && a.reps > b.reps);
+const best = (sets) => sets.reduce((a, b) => (better(b, a) ? b : a));
+/** Schlägt der Satz alles Bisherige am selben Gerät? Ohne frühere Einheit gibt es keinen Bestwert. */
+export function isRecord(set) {
+  const w = get('workouts', set.workout_id);
+  const same = all('sets').filter((s) => s.id !== set.id && sameKey(s, set.exercise_id, set.device_id, w?.gym_id));
+  const before = same.filter((s) => { const o = get('workouts', s.workout_id); return s.workout_id !== set.workout_id && o && !o.deleted && Date.parse(o.started_at) < Date.parse(w.started_at); });
+  return before.length > 0 && better(set, best([...before, ...same.filter((s) => s.workout_id === set.workout_id)]));
+}
+/** Zusammenfassung einer Einheit: Sätze, bewegtes Gewicht, Minuten und neue Bestwerte */
+export function summary(workoutId) {
+  const w = get('workouts', workoutId);
+  const sets = all('sets').filter((s) => s.workout_id === workoutId);
+  const groups = new Map();
+  for (const s of sets) { const k = `${s.exercise_id} ${s.device_id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
+  return {
+    workout: w, sets, volume: volume(sets), exercises: new Set(sets.map((s) => s.exercise_id)).size,
+    minutes: w.ended_at ? Math.max(1, Math.round((Date.parse(w.ended_at) - Date.parse(w.started_at)) / 60000)) : null,
+    records: [...groups.values()].map(best).filter(isRecordTop),
+  };
+}
+const isRecordTop = (top) => {
+  const w = get('workouts', top.workout_id);
+  const before = all('sets').filter((s) => { const o = get('workouts', s.workout_id); return s.workout_id !== w.id && o && !o.deleted && Date.parse(o.started_at) < Date.parse(w.started_at) && sameKey(s, top.exercise_id, top.device_id, w.gym_id); });
+  return before.length > 0 && better(top, best(before));
+};
+export const volume = (sets) => sets.reduce((a, s) => a + Number(s.kg) * s.reps, 0);
+export const volumeText = (kg) => (kg >= 1000 ? `${num(kg / 1000, 1)} t` : `${num(kg, 0)} kg`);
+/** Grobe Dauer: je Satz rund 45 Sekunden plus Pause */
+export const estimate = (plan) => Math.round(plan.reduce((a, i) => a + i.sets * (i.rest_s + 45), 0) / 300) * 5;
+
 /** Zuletzt in diesem Gym benutztes Gerät, sonst das einzige vorhandene. */
 export function defaultDevice(exerciseId, gymId) {
   const own = devicesFor(exerciseId, gymId);

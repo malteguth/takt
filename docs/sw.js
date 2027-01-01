@@ -1,7 +1,8 @@
-const CACHE = 'takt-5';
-const SHELL = ['./', 'style.css', 'app.js', 'config.js', 'store.js', 'logic.js', 'timer.js', 'push.js', 'ui.js', 'workout.js', 'views.js', 'manifest.webmanifest', 'vendor/supabase-2.121.0.js',
+const CACHE = 'takt-6';
+const SHELL = ['./', 'style.css', 'app.js', 'config.js', 'store.js', 'logic.js', 'timer.js', 'push.js', 'ui.js', 'sound.js', 'workout.js', 'views.js', 'manifest.webmanifest', 'vendor/supabase-2.121.0.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',
   'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2',
+  'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 const RECEIPT_URL = 'https://pazujguqorxxybjieucy.supabase.co/rest/v1/rpc/push_received';
 const KEY = 'sb_publishable_V1sMsocpCufnPywF9ShGyQ_Nl5KCZ9g';

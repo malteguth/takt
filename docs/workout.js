@@ -2,7 +2,8 @@
 import { all, get, put, remove } from './store.js';
 import * as L from './logic.js';
 import * as timer from './timer.js';
-import { h, button, icon, sheet, input, select, field, sure, toast, rowButton, list, selectAll, decimal } from './ui.js';
+import { play } from './sound.js';
+import { h, button, icon, sheet, input, select, field, sure, toast, rowButton, tileRow, list, selectAll, decimal } from './ui.js';
 
 let active = null;
 try { active = JSON.parse(localStorage.getItem('active')); } catch { /* beschädigt: ohne laufendes Training starten */ }
@@ -54,7 +55,7 @@ export function exercisePicker(title, onPick, extra = () => []) {
     const draw = () => {
       const q = search.value.trim().toLocaleLowerCase('de');
       const hits = all('exercises').sort(L.byName).filter((e) => e.name.toLocaleLowerCase('de').includes(q));
-      box.replaceChildren(list(hits.map((e) => rowButton(e.name, null, () => pick(e))), 'Keine Übung gefunden.'),
+      box.replaceChildren(list(hits.map((e) => tileRow(e.kind, e.name, null, () => pick(e))), 'Keine Übung gefunden.'),
         button('Neue Übung anlegen', () => {
           close();
           sheet('Neue Übung', (close2) => exerciseForm(null, (e) => { close2(); onPick(e); }));
@@ -92,7 +93,7 @@ export function start(template) {
   if (active) return go('workout');
   active = { id: crypto.randomUUID(), template_id: template?.id ?? null, name: template?.name ?? 'Freies Training', gym_id: gymId(), started_at: new Date().toISOString(), items: [] };
   if (template) active.items = L.items(template.id).map(newItem);
-  save(); go('workout');
+  save(); play('start'); go('workout');
 }
 
 const label = (item) => {
@@ -121,20 +122,24 @@ function toggle(item, i, card) {
   const s = item.sets[i];
   const x = active.items.indexOf(item);
   if (s.done) {
-    s.done = false; remove('sets', s.id); save(); return card();
+    s.done = false; remove('sets', s.id); save(); play('undo'); return card();
   }
   const body = get('exercises', item.exercise_id)?.kind === 'koerper';
   if (body && s.kg.trim() === '') s.kg = '0';
   const kg = L.parse(s.kg), reps = L.parse(s.reps);
   if (kg === null || !Number.isInteger(reps) || reps < 1) {
+    play('nope');
     toast(kg === null ? 'Trag zuerst das Gewicht ein.' : 'Trag zuerst die Wiederholungen ein.');
     return card(kg === null ? `kg${i}` : `reps${i}`);
   }
   s.done = true; s.done_at = new Date().toISOString();
   if (!get('workouts', active.id)) put('workouts', { id: active.id, template_id: active.template_id, gym_id: active.gym_id, name: active.name, started_at: active.started_at });
   storeSet(item, x, s, i);
-  save(); card();
+  save(); card(null, i);
   const next = nextLabel(x);
+  const record = L.isRecord(get('sets', s.id));
+  if (record) toast(`Neuer Bestwert: ${L.num(kg)} kg × ${reps}`, 'best');
+  play(record ? 'record' : item.sets.every((o) => o.done) ? 'exercise' : 'set', item.sets.filter((o) => o.done).length - 1);
   if (next) timer.start(item.rest_s, next); else timer.stop();
 }
 
@@ -173,7 +178,7 @@ function swapSheet(item) {
     closeAll = close;
     const alts = item.alt_ids.map((id) => get('exercises', id)).filter((e) => e && !e.deleted);
     return h('div', { class: 'stack' }, devices(),
-      alts.length ? [h('h3', {}, 'Alternativen im Plan'), list(alts.map((e) => rowButton(e.name, null, () => { close(); swap(item, { exercise_id: e.id }); })))] : null,
+      alts.length ? [h('h3', {}, 'Alternativen im Plan'), list(alts.map((e) => tileRow(e.kind, e.name, null, () => { close(); swap(item, { exercise_id: e.id }); })))] : null,
       h('h3', {}, 'Andere Übung'));
   });
 }
@@ -201,7 +206,7 @@ function moreSheet(item) {
 
 function itemCard(item) {
   const el = h('section', { class: 'card exercise' });
-  const draw = (focus) => {
+  const draw = (focus, just) => {
     const ex = get('exercises', item.exercise_id);
     const { last, hint } = L.suggest(item, item.sets.length, active.gym_id, active.id);
     const device = item.device_id && get('devices', item.device_id);
@@ -221,7 +226,7 @@ function itemCard(item) {
         },
         onchange: () => { if (set.done) { if (L.parse(set.kg) !== null && L.parse(set.reps) >= 1) storeSet(item, active.items.indexOf(item), set, i); else toast('Diese Zahl passt nicht.'); } },
       });
-      return h('div', { class: `set${set.done ? ' done' : ''}` },
+      return h('div', { class: `set${set.done ? ' done' : ''}${i === just ? ' just' : ''}` },
         h('span', { class: 'n' }, i + 1),
         prev ? h('button', { type: 'button', class: 'prev', 'aria-label': `Vorher ${L.num(prev.kg)} mal ${prev.reps} übernehmen`, onclick: () => { if (!set.done) { set.kg = L.num(prev.kg); set.reps = String(prev.reps); save(); draw(); } } }, `${L.num(prev.kg)} × ${prev.reps}`) : h('span', { class: 'prev' }, '–'),
         cell('kg', 'decimal', 'Gewicht in kg'), cell('reps', 'numeric', 'Wiederholungen'),
@@ -229,6 +234,7 @@ function itemCard(item) {
     });
     el.replaceChildren(
       h('div', { class: 'ex-head' },
+        h('span', { class: 'tile' }, icon(item.sets.every((o) => o.done) ? 'haken' : ex.kind, 22)),
         h('div', { class: 'grow' }, h('h2', {}, ex.name), device && h('p', { class: 'device' }, device.name), h('p', {}, target)),
         button('Tauschen', () => swapSheet(item), 'quiet')),
       h('div', { class: 'set labels', 'aria-hidden': 'true' }, h('span', {}, 'Satz'), h('span', {}, 'Vorher'), h('span', {}, ex.kind === 'koerper' ? '+ kg' : 'kg'), h('span', {}, 'Wdh.'), h('span')),
@@ -238,21 +244,36 @@ function itemCard(item) {
         button('Satz dazu', () => { const l = item.sets.at(-1); item.sets.push(newSet(l)); save(); draw(); }, 'quiet'),
         item.sets.length > 1 && !item.sets.at(-1).done && button('Satz weg', () => { item.sets.pop(); save(); draw(); }, 'quiet'),
         button('Mehr', () => moreSheet(item), 'quiet')));
+    drawProgress();
     if (focus) el.querySelector(`[data-f="${focus}"]`)?.focus();
   };
   draw();
   return el;
 }
 
+/** Fortschritt oben: ein Strich je Satz. Hebt auch die Übung hervor, die gerade dran ist. */
+function drawProgress() {
+  const box = document.getElementById('progress');
+  if (!box || !active) return;
+  const now = active.items.findIndex((i) => i.sets.some((s) => !s.done));
+  box.replaceChildren(...active.items.map((i) => h('span', { style: { flexGrow: i.sets.length } }, i.sets.map((s) => h('i', { class: s.done ? 'on' : '' })))));
+  const sets = active.items.flatMap((i) => i.sets);
+  box.setAttribute('aria-label', `${sets.filter((s) => s.done).length} von ${sets.length} Sätzen erledigt`);
+  document.querySelectorAll('.exercise').forEach((el, i) => { el.classList.toggle('now', i === now); el.classList.toggle('complete', active.items[i]?.sets.every((s) => s.done) ?? false); });
+  const minutes = document.getElementById('minutes');
+  if (minutes) minutes.textContent = `seit ${Math.round((Date.now() - Date.parse(active.started_at)) / 60000)} min`;
+}
+setInterval(drawProgress, 20000);
+
 export function view() {
   if (!active) return null;
   // Eine Übung, die inzwischen gelöscht wurde, darf das Training nicht blockieren.
   active.items = active.items.filter((i) => get('exercises', i.exercise_id));
-  const minutes = Math.round((Date.now() - Date.parse(active.started_at)) / 60000);
+  queueMicrotask(drawProgress);
   return h('main', { class: 'page workout' },
-    h('header', { class: 'head' }, h('div', {}, h('h1', { class: 'small' }, active.name),
-      h('p', {}, h('button', { type: 'button', class: 'gym-link', onclick: () => gymSheet(active.gym_id, changeGym) }, gymName(active.gym_id), icon('runter', 16)), ` seit ${minutes} min`)),
-    button('Beenden', finishSheet, 'quiet')),
+    h('header', { class: 'workout-head' }, h('div', { class: 'head' }, h('div', {}, h('h1', { class: 'small' }, active.name),
+      h('p', {}, h('button', { type: 'button', class: 'gym-link', onclick: () => gymSheet(active.gym_id, changeGym) }, gymName(active.gym_id), icon('runter', 16)), h('span', { id: 'minutes' }))),
+    button('Beenden', finishSheet, 'pill')), h('div', { id: 'progress', role: 'img' })),
     active.items.map(itemCard),
     !active.items.length && h('p', { class: 'empty' }, 'Füg deine erste Übung hinzu.'),
     button('Übung hinzufügen', () => exercisePicker('Übung hinzufügen', (ex) => {
@@ -282,7 +303,8 @@ function finishSheet() {
       doneCount > 0 && button('Training speichern', () => {
         put('workouts', { id: active.id, ended_at: new Date().toISOString() });
         if (note.value.trim()) put('notes', { text: note.value.trim(), workout_id: active.id });
-        end(); toast('Training gespeichert.'); go('Training');
+        const { id } = active;
+        end(); play('finish'); go('summary', id);
       }, 'primary'),
       sure('Training verwerfen', 'Wirklich verwerfen? Noch einmal tippen', () => {
         sets.forEach((s) => s.done && remove('sets', s.id));
